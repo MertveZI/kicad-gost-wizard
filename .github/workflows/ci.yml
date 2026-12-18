@@ -8,6 +8,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pytest
       - run: python tools/compile_locale.py gost_wizard/locale
       - run: pytest -q tests
