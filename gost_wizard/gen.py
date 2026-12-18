@@ -57,6 +57,8 @@ def pin(num, name, x, y, angle):
 
 
 def build_symbol(name, ref, value, pins, fp_filter="", style="gost"):
+    name = name.replace('"', "'")  # кавычки ломают s-выражение
+    pins = [(num, (pname or "").replace('"', "'")) for num, pname in pins]
     """pins: список (number, name); размещаются по 2.5 мм слева/справа."""
     st = STYLES.get(style, STYLES["gost"])
     stroke = _stroke(st)
