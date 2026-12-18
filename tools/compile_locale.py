@@ -5,6 +5,7 @@
 """
 import os
 import re
+import glob
 import struct
 import sys
 
@@ -69,9 +70,9 @@ def main():
     base = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gost_wizard", "locale")
     for lang in sorted(os.listdir(base)):
-        po = os.path.join(base, lang, "LC_MESSAGES", "gost_wizard.po")
-        mo = os.path.join(base, lang, "LC_MESSAGES", "gost_wizard.mo")
-        if os.path.exists(po):
+        ldir = os.path.join(base, lang, "LC_MESSAGES")
+        for po in glob.glob(os.path.join(ldir, "*.po")):
+            mo = po[:-3] + ".mo"
             write_mo(parse_po(po), mo)
             print("compiled", mo)
 

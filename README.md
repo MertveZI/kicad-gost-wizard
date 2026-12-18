@@ -54,6 +54,9 @@ python3 gost_wizard/gen.py --name "R my resistor" --ref R --value "1к" \
 - **CLI:** `python3 gost_wizard/gen.py --name ... --ref R --style gost|generic -o lib.kicad_sym`
 - **Стиль:** `gost` (OpenGost, обводка 0.5) или `generic` (шрифт KiCad Font, обводка 0.254) —
   для разработки вне ЕСКД; выбирается в диалоге или флагом `--style`
+- **Библиотека** — в диалоге выбирается из списка (sym-lib-table + сохранённая
+  целевая); выбор сохраняется в `ds2c-shared.json` (`target_library`), откуда его
+  может взять datasheet-extracter и наоборот
 - **Язык:** `defaults.json` (`lang`, `style`) рядом с плагином; override — env
   `GOST_WIZARD_LANGUAGE`; детект языка UI через `wx.GetLocale()` (паттерн viastitcher)
 - **Локали:** `locale/ru`, `locale/en` (gettext `.mo`); исходники `.po` в тех же каталогах,

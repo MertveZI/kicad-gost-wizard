@@ -75,9 +75,10 @@ class GostWizard(wx.Dialog):
         p3 = self.CreatePage()
         s3 = wx.StaticBoxSizer(wx.VERTICAL, p3, _("Properties"))
         self.f_fp = wx.TextCtrl(p3, value="Resistor_SMD:*")
-        self.f_out = wx.TextCtrl(
-            p3, value=os.path.join(os.path.expanduser("~"), "kicad-gost",
-                                   "my_gost.kicad_sym"))
+        libs = self._libs()
+        self.f_out = wx.Choice(p3, choices=libs or ["(none)"])
+        if libs:
+            self.f_out.SetSelection(0)
         self.f_style = wx.Choice(p3, choices=[_("GOST (ESKD)"), _("KiCad (generic)")])
         self.f_style.SetSelection(0 if self.defaults.get("style", "gost") == "gost" else 1)
         self.f_lang = wx.Choice(p3, choices=["ru", "en"])
@@ -126,6 +127,28 @@ class GostWizard(wx.Dialog):
         ctrls = [wx.TextCtrl(page, value=default) for _, default in rows]
         return tuple(ctrls)
 
+    @staticmethod
+    def _libs():
+        """Список библиотек: KiCad-типа из sym-lib-table + сохранённая целевая."""
+        import re
+        if sys.platform.startswith("win"):
+            base = os.path.join(os.environ.get("APPDATA", ""), "kicad", "10.0")
+        else:
+            base = os.path.join(os.path.expanduser("~"), ".config", "kicad", "10.0")
+        path = os.path.join(base, "sym-lib-table")
+        libs = []
+        if os.path.exists(path):
+            libs = re.findall(r'\(uri "([^"]+\.kicad_sym)"',
+                              open(path, encoding="utf-8").read())
+        try:
+            with open(os.path.join(base, "ds2c-shared.json"), encoding="utf-8") as fh:
+                shared = json.load(fh).get("target_library", "")
+        except Exception:
+            shared = ""
+        if shared and shared not in libs:
+            libs.append(shared)
+        return libs
+
     def CreatePage(self):
         return wx.Panel(self)
 
@@ -158,7 +181,20 @@ class GostWizard(wx.Dialog):
                 continue
             nums = part.split(",")
             pins.append((nums[0], nums[1] if len(nums) > 1 else ""))
-        out = self.f_out.GetValue()
+        sel = self.f_out.GetSelection()
+        out = self.f_out.GetString(sel) if sel != wx.NOT_FOUND else ""
+        if out and out != "(none)":
+            try:
+                from ds2c import settings as shared_settings
+                shared_settings.save({"target_library": out})
+            except Exception:
+                base = (os.path.join(os.environ.get("APPDATA", ""), "kicad", "10.0")
+                        if sys.platform.startswith("win") else
+                        os.path.join(os.path.expanduser("~"), ".config", "kicad", "10.0"))
+                os.makedirs(base, exist_ok=True)
+                with open(os.path.join(base, "ds2c-shared.json"), "w",
+                          encoding="utf-8") as fh:
+                    json.dump({"target_library": out}, fh)
         new = gen.ensure_lib(out)
         gen.append_symbol(out, gen.build_symbol(
             name, self.f_ref.GetValue(), self.f_value.GetValue(),
