@@ -159,3 +159,48 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+def build_gost_multi(name, ref, fields, style="gost"):
+    """Многопольное УГО по ГОСТ 2.743-91 (БЗ 5-94): основное поле +
+    дополнительные зоны, разделённые линиями; выводы с подписями функций.
+
+    fields: список (заголовок_поля, [(num, name, type), ...])
+    """
+    st = STYLES.get(style, STYLES["gost"])
+    sw = st["width"]
+    pins_xml = []
+    gfx = []
+    x0, y0 = -20.0, 12.0
+    col_w, row_h = 10.0, 5.0
+    cx = x0
+    for title, pins in fields:
+        n = len(pins)
+        h = n * row_h + 4.0
+        # рамка поля + заголовок
+        gfx.append(f'(rectangle (start {cx} {y0}) (end {cx + col_w * 2} {y0 - h}) '
+                   f'(stroke (width {sw})) (fill (type none)))')
+        gfx.append(f'(text "{title}" (at {cx + col_w} {y0 + 1.5} 0) '
+                   f'(effects (font (size 1.27 1.27))))')
+        y = y0 - 2.0
+        for num, pname, ptype in pins:
+            pins_xml.append(f'(pin {ptype} line (at {cx + col_w * 2} {y} 180) '
+                            f'(length 2.54) '
+                            f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
+                            f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+            y -= row_h
+        cx += col_w * 2 + 4.0
+    unit = (f'\t\t(symbol "{name}_1_1"\n'
+            + "\n".join("      " + g for g in gfx) + "\n"
+            + "\n".join("      " + p for p in pins_xml) + "\n\t\t)\n")
+    head = (f'\t(symbol "{name}"\n'
+            f'\t\t(pin_names (offset 0.5))\n'
+            f'\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)\n'
+            f'\t\t(property "Reference" "{ref}" (at 0 {y0 + 4} 0) '
+            f'(effects (font (size 1.27 1.27))))\n'
+            f'\t\t(property "Value" "{name}" (at 0 {y0 + 2} 0) '
+            f'(effects (font (size 1.27 1.27))))\n'
+            f'\t\t(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
+            f'\t\t(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
+            f'\t\t(property "Description" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
+            f'\t\t(property "ki_keywords" "{ref} {name}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n')
+    return head + unit + "\t)\n"
