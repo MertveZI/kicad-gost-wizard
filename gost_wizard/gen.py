@@ -187,17 +187,23 @@ def build_gost_multi(name, ref, fields, style="gost"):
                             f'(length 2.54) '
                             f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
                             f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+            if pname in ("R", "S"):
+                gfx.append(f'(circle (center {cx + col_w * 2 - 1.27} {y}) '
+                           f'(radius 0.508) (stroke (width {sw})) '
+                           f'(fill (type none)))')
             y -= row_h
         cx += col_w * 2 + 4.0
+    y_bot = min(y0 - (len(p) * row_h + 4.0) for _, p in fields)
+    mid_x = x0 + (len(fields) * (col_w * 2) + (len(fields) - 1) * 4.0) / 2
     unit = (f'\t\t(symbol "{name}_1_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n"
             + "\n".join("      " + p for p in pins_xml) + "\n\t\t)\n")
     head = (f'\t(symbol "{name}"\n'
             f'\t\t(pin_names (offset 0.5))\n'
             f'\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)\n'
-            f'\t\t(property "Reference" "{ref}" (at 0 {y0 + 4} 0) '
+            f'\t\t(property "Reference" "{ref}" (at {mid_x} {y0 + 3} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
-            f'\t\t(property "Value" "{name}" (at 0 {y0 + 2} 0) '
+            f'\t\t(property "Value" "{name}" (at {mid_x} {y_bot - 3} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
             f'\t\t(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
             f'\t\t(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
