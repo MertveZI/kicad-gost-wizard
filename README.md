@@ -48,6 +48,17 @@ python3 gost_wizard/gen.py --name "R my resistor" --ref R --value "1к" \
 # повторный запуск с другим --name дополняет ту же библиотеку
 ```
 
+## Команды и настройки (канонический стек плагина)
+
+- **Tools → GOST component wizard** — GUI-мастер (страницы, Назад/Далее/Готово/Отмена)
+- **CLI:** `python3 gost_wizard/gen.py --name ... --ref R --style gost|generic -o lib.kicad_sym`
+- **Стиль:** `gost` (OpenGost, обводка 0.5) или `generic` (шрифт KiCad Font, обводка 0.254) —
+  для разработки вне ЕСКД; выбирается в диалоге или флагом `--style`
+- **Язык:** `defaults.json` (`lang`, `style`) рядом с плагином; override — env
+  `GOST_WIZARD_LANGUAGE`; детект языка UI через `wx.GetLocale()` (паттерн viastitcher)
+- **Локали:** `locale/ru`, `locale/en` (gettext `.mo`); исходники `.po` в тех же каталогах,
+  компиляция — `python3 tools/compile_locale.py` (чистый Python, без msgfmt)
+
 ## Проверка
 
 Сгенерированные библиотеки парсятся тем же парсером, что и ГОСТ-библиотеки

@@ -1,0 +1,63 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "GOST component wizard"
+msgstr "Мастер компонента ГОСТ"
+
+msgid "Component"
+msgstr "Компонент"
+
+msgid "Pins"
+msgstr "Выводы"
+
+msgid "Properties"
+msgstr "Свойства"
+
+msgid "Symbol name"
+msgstr "Имя символа"
+
+msgid "Form code (GOST 2.710-81)"
+msgstr "Код формы (ГОСТ 2.710-81)"
+
+msgid "Value"
+msgstr "Value"
+
+msgid "Pins (number,name via ;)"
+msgstr "Выводы (number,name через ;)"
+
+msgid "Library (.kicad_sym)"
+msgstr "Библиотека (.kicad_sym)"
+
+msgid "Style"
+msgstr "Стиль"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Back"
+msgstr "« Назад"
+
+msgid "Next"
+msgstr "Далее »"
+
+msgid "Finish"
+msgstr "Готово"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Step %d of %d: %s"
+msgstr "Шаг %d из %d: %s"
+
+msgid "Symbol «%s» -> %s"
+msgstr "Символ «%s» -> %s"
+
+msgid "(library created)"
+msgstr "(библиотека создана)"
+
+msgid "GOST (ESKD)"
+msgstr "GOST (ЕСКД)"
+
+msgid "KiCad (generic)"
+msgstr "KiCad (generic)"
