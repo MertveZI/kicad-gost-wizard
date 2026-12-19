@@ -335,10 +335,12 @@ def build_gost_stack(name, ref, bands, power=None, style="gost"):
 
 
 def build_gost_package(name, ref, left, right, style="gost",
-                       row_h=6.0, body_w=26.0):
-    """УГО микросхемы «корпусом» (как image F Package, но по ГОСТ 2.743-91):
-    один прямоугольник-корпус, выводы с двух сторон; имена функций внутри
-    корпуса у линий выводов, номера выводов снаружи; gfx: inv/dyn/hyst.
+                       m=2.5):
+    """УГО микросхемы «корпусом» (image F Package, но по ГОСТ 2.743-91/2.747-68):
+    один прямоугольник-корпус; выводы с двух сторон с шагом 2M; вокруг номера
+    каждого вывода — квадратик M×M у кромки корпуса (номер внутри квадрата);
+    имена функций внутри корпуса; кружки/шевроны на линиях выводов снаружи.
+    Размеры по модульной сетке: M=2.5 мм (шаг 2M, квадрат M, корпус 10M).
 
     left/right: [(num, pname, ptype, gfx), ...] сверху вниз
     """
@@ -346,9 +348,11 @@ def build_gost_package(name, ref, left, right, style="gost",
     sw = st["width"]
     gfx, pins = [], []
     n = max(len(left), len(right))
-    y_top = (n - 1) * row_h / 2 + 4.0
+    pitch = 2 * m
+    y_top = (n - 1) * pitch / 2 + m
     y_bot = -y_top
-    x0, x1 = -body_w / 2, body_w / 2
+    x0, x1 = -5 * m, 5 * m          # корпус 10M
+    s = m                            # сторона квадратика номера
     gfx.append(f'(rectangle (start {x0} {y_top}) (end {x1} {y_bot}) '
                f'(stroke (width {sw})) (fill (type none)))')
 
@@ -358,33 +362,41 @@ def build_gost_package(name, ref, left, right, style="gost",
         pins.append(f'(pin {ptype} line (at {ex} {y} {ang}) (length 2.54) '
                     f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
                     f'(number "{num}" (effects (font (size 1.016 1.016)))))')
-        nx = ex - 3.5 if side == "right" else ex + 3.5
+        # квадратик номера у кромки корпуса (внутри), номер в центре
+        qx = ex - s if side == "right" else ex
+        gfx.append(f'(rectangle (start {qx} {y + s / 2}) (end {qx + s} {y - s / 2}) '
+                   f'(stroke (width {sw})) (fill (type none)))')
+        gfx.append(f'(text "{num}" (at {qx + s / 2} {y - 0.4} 0) '
+                   f'(effects (font (size 1.016 1.016))))')
+        # имя функции внутри корпуса дальше от кромки
+        nx = ex - s - 1.0 if side == "right" else ex + s + 1.0
         gfx.append(f'(text "{pname}" (at {nx} {y + 0.2} 0) '
                    f'(effects (font (size 1.016 1.016))))')
+        # графика на линии вывода снаружи корпуса
         if "inv" in pg:
-            gx = ex - 1.0 if side == "right" else ex + 1.0
+            gx = ex - 1.5 if side == "right" else ex + 1.5
             gfx.append(f'(circle (center {gx} {y}) (radius 0.508) '
                        f'(stroke (width {sw})) (fill (type none)))')
         if "dyn" in pg:
-            a = ex - 1.4 if side == "right" else ex + 1.4
-            b = ex - 2.2 if side == "right" else ex + 2.2
+            a = ex - 1.9 if side == "right" else ex + 1.9
+            b = ex - 2.7 if side == "right" else ex + 2.7
             gfx.append(f'(polyline (pts (xy {a} {y - 0.7}) (xy {b} {y}) '
                        f'(xy {a} {y + 0.7})) (stroke (width {sw})))')
         if "hyst" in pg:
-            a = ex - 1.5 if side == "right" else ex + 1.5
-            b = ex - 3.5 if side == "right" else ex + 3.5
+            a = ex - 2.0 if side == "right" else ex + 2.0
+            b = ex - 4.0 if side == "right" else ex + 4.0
             gfx.append(f'(polyline (pts (xy {a} {y + 1.0}) (xy {(a + b) / 2} {y + 1.0}) '
                        f'(xy {(a + b) / 2} {y - 1.0}) (xy {b} {y - 1.0})) '
                        f'(stroke (width {sw})))')
 
-    y = y_top - 4.0
+    y = y_top - m / 2
     for item in left:
         pin("left", *item, y)
-        y -= row_h
-    y = y_top - 4.0
+        y -= pitch
+    y = y_top - m / 2
     for item in right:
         pin("right", *item, y)
-        y -= row_h
+        y -= pitch
     unit = (f'\t\t(symbol "{name}_0_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n\t\t)\n"
             + f'\t\t(symbol "{name}_1_1"\n'
@@ -392,9 +404,9 @@ def build_gost_package(name, ref, left, right, style="gost",
     head = (f'\t(symbol "{name}"\n'
             f'\t\t(pin_names (offset 0.5))\n'
             f'\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)\n'
-            f'\t\t(property "Reference" "{ref}" (at 0 {y_top + 3} 0) '
+            f'\t\t(property "Reference" "{ref}" (at 0 {y_top + m} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
-            f'\t\t(property "Value" "{name}" (at 0 {y_bot - 3} 0) '
+            f'\t\t(property "Value" "{name}" (at 0 {y_bot - m} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
             f'\t\t(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
             f'\t\t(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
