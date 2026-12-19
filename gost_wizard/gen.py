@@ -384,8 +384,11 @@ def build_gost_package(name, ref, left_zones, right_zones, style="gost",
                            f'(stroke (width {sw})))')
             for num, pname, ptype, pg in zone:
                 ex = x1 if side == "right" else x0
-                ang = 0 if side == "right" else 180
-                pins.append(f'(pin {ptype} line (at {ex} {y} {ang}) (length 2.54) '
+                # точка связи — на наружном штифте; линия внутрь корпуса,
+                # имя KiCad ставит на внутреннем конце (в колонке)
+                ang = 180 if side == "right" else 0
+                ax = ex + 2.54 if side == "right" else ex - 2.54
+                pins.append(f'(pin {ptype} line (at {ax} {y} {ang}) (length 5.08) '
                             f'(name "{pname}" (effects (font (size 1.27 1.27)))) '
                             f'(number "{num}" (effects (font (size 1.27 1.27)))))')
                 gx = ex - 0.7 * m if side == "right" else ex + 0.7 * m
