@@ -161,25 +161,39 @@ if __name__ == "__main__":
     main()
 
 def build_gost_multi(name, ref, fields, style="gost"):
-    """Многопольное УГО по ГОСТ 2.743-91 (табл. 1, п. 4): основное поле +
-    два дополнительных, разделённых на зоны (горизонтальные черты, число зон
-    не ограничено). Графика выводов: inv — кружок (активный ноль/инверсия),
-    dyn — динамический indicator (/>), hyst — петля гистерезиса.
+    """Один контур УГО (ГОСТ 2.743-91 черт. 1): прямоугольник, делится
+    вертикальными чертами на основное и два дополнительных поля; поля
+    делятся на зоны горизонтальными чертами. Выводы: у правого края поля
+    (или левого, если side='left').
 
-    fields: [(title, [[(num, pname, ptype, gfx), ...], [zone2...]], ...]
+    fields: [(title, [[(num, pname, ptype, gfx), ...], ...zone2...], side?), ...]
+    gfx: inv (кружок), dyn (динамический indicator), hyst (петля гистерезиса)
     """
     st = STYLES.get(style, STYLES["gost"])
     sw = st["width"]
     pins_xml = []
     gfx = []
     col_w, row_h = 10.0, 5.0
-    cx, y0 = -20.0, 12.0
-    y_bot = y0
-    for title, zones in fields:
-        n_pins = sum(len(z) for z in zones)
-        h = n_pins * row_h + 5.0 + (len(zones) - 1) * 2.5
-        gfx.append(f'(rectangle (start {cx} {y0}) (end {cx + col_w * 2} {y0 - h}) '
-                   f'(stroke (width {sw})) (fill (type none)))')
+    x0, y0 = -30.0, 12.0
+    cx = x0
+    heights = []
+    for spec in fields:
+        title, zones = spec[0], spec[1]
+        n = sum(len(z) for z in zones)
+        heights.append(n * row_h + 5.0 + (len(zones) - 1) * 2.5)
+    h_max = max(heights)
+    # единый контур УГО
+    gfx.append(f'(rectangle (start {x0} {y0}) (end {x0 + len(fields) * col_w * 2} '
+               f'{y0 - h_max}) (stroke (width {sw})) (fill (type none)))')
+    cx = x0
+    for fi, spec in enumerate(fields):
+        title, zones = spec[0], spec[1]
+        side = spec[2] if len(spec) > 2 else "right"
+        # вертикальная черта между полями (не на внешних краях)
+        if fi:
+            gfx.append(f'(line (start {cx} {y0}) (end {cx} {y0 - h_max}) '
+                       f'(stroke (width {sw})))')
+        # заголовок поля — в первой строке внутри
         gfx.append(f'(text "{title}" (at {cx + col_w} {y0 - 2.5} 0) '
                    f'(effects (font (size 1.27 1.27))))')
         y = y0 - 7.0
@@ -188,25 +202,29 @@ def build_gost_multi(name, ref, fields, style="gost"):
                 gfx.append(f'(line (start {cx} {y + 2.5}) (end {cx + col_w * 2} {y + 2.5}) '
                            f'(stroke (width {sw})))')
             for num, pname, ptype, pg in zone:
-                pins_xml.append(f'(pin {ptype} line (at {cx + col_w * 2} {y} 180) '
+                ex = cx + col_w * 2 if side == "right" else cx
+                pins_xml.append(f'(pin {ptype} line (at {ex} {y} {180 if side == "right" else 0}) '
                                 f'(length 2.54) '
                                 f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
                                 f'(number "{num}" (effects (font (size 1.016 1.016)))))')
-                ex = cx + col_w * 2
                 if "inv" in pg:
-                    gfx.append(f'(circle (center {ex - 1.27} {y}) (radius 0.508) '
+                    gx = ex - 1.27 if side == "right" else ex + 1.27
+                    gfx.append(f'(circle (center {gx} {y}) (radius 0.508) '
                                f'(stroke (width {sw})) (fill (type none)))')
                 if "dyn" in pg:
-                    gfx.append(f'(polyline (pts (xy {ex - 2.0} {y - 0.8}) (xy {ex - 1.0} {y}) '
-                               f'(xy {ex - 2.0} {y + 0.8})) (stroke (width {sw})))')
+                    a = ex - 2.0 if side == "right" else ex + 2.0
+                    b = ex - 1.0 if side == "right" else ex + 1.0
+                    gfx.append(f'(polyline (pts (xy {a} {y - 0.8}) (xy {b} {y}) '
+                               f'(xy {a} {y + 0.8})) (stroke (width {sw})))')
                 if "hyst" in pg:
-                    gfx.append(f'(polyline (pts (xy {ex - 2.5} {y + 1.0}) (xy {ex - 1.5} {y + 1.0}) '
-                               f'(xy {ex - 1.5} {y - 1.0}) (xy {ex - 0.5} {y - 1.0})) '
+                    a = ex - 2.5 if side == "right" else ex + 2.5
+                    b = ex - 0.5 if side == "right" else ex + 0.5
+                    gfx.append(f'(polyline (pts (xy {a} {y + 1.0}) (xy {a + (b - a) / 2} {y + 1.0}) '
+                               f'(xy {a + (b - a) / 2} {y - 1.0}) (xy {b} {y - 1.0})) '
                                f'(stroke (width {sw})))')
                 y -= row_h
-        y_bot = min(y_bot, y0 - h)
-        cx += col_w * 2 + 4.0
-    mid_x = -20.0 + (cx + 20.0 - 4.0) / 2
+        cx += col_w * 2
+    mid_x = x0 + len(fields) * col_w
     unit = (f'\t\t(symbol "{name}_1_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n"
             + "\n".join("      " + p for p in pins_xml) + "\n\t\t)\n")
@@ -215,7 +233,7 @@ def build_gost_multi(name, ref, fields, style="gost"):
             f'\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)\n'
             f'\t\t(property "Reference" "{ref}" (at {mid_x} {y0 + 3} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
-            f'\t\t(property "Value" "{name}" (at {mid_x} {y_bot - 3} 0) '
+            f'\t\t(property "Value" "{name}" (at {mid_x} {y0 - h_max - 3} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
             f'\t\t(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
             f'\t\t(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
