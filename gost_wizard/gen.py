@@ -179,9 +179,10 @@ def build_gost_multi(name, ref, fields, style="gost"):
         # рамка поля + заголовок
         gfx.append(f'(rectangle (start {cx} {y0}) (end {cx + col_w * 2} {y0 - h}) '
                    f'(stroke (width {sw})) (fill (type none)))')
-        gfx.append(f'(text "{title}" (at {cx + col_w} {y0 + 1.5} 0) '
+        # ГОСТ 2.743-91 §2.1.2: обозначение функции — в первой строке поля (внутри)
+        gfx.append(f'(text "{title}" (at {cx + col_w} {y0 - 2.5} 0) '
                    f'(effects (font (size 1.27 1.27))))')
-        y = y0 - 2.0
+        y = y0 - 7.0
         for num, pname, ptype in pins:
             pins_xml.append(f'(pin {ptype} line (at {cx + col_w * 2} {y} 180) '
                             f'(length 2.54) '
