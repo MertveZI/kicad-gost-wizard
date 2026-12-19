@@ -191,16 +191,14 @@ def build_gost_multi(name, ref, fields, style="gost"):
         side = spec[2] if len(spec) > 2 else "right"
         # вертикальная черта между полями (не на внешних краях)
         if fi:
-            gfx.append(f'(line (start {cx} {y0}) (end {cx} {y0 - h_max}) '
-                       f'(stroke (width {sw})))')
+            gfx.append(f'(polyline (pts (xy {cx} {y0}) (xy {cx} {y0 - h_max})) (stroke (width {sw})))')
         # заголовок поля — в первой строке внутри
         gfx.append(f'(text "{title}" (at {cx + col_w} {y0 - 2.5} 0) '
                    f'(effects (font (size 1.27 1.27))))')
         y = y0 - 7.0
         for zi, zone in enumerate(zones):
             if zi:
-                gfx.append(f'(line (start {cx} {y + 2.5}) (end {cx + col_w * 2} {y + 2.5}) '
-                           f'(stroke (width {sw})))')
+                gfx.append(f'(polyline (pts (xy {cx} {y + 2.5}) (xy {cx + col_w * 2} {y + 2.5})) (stroke (width {sw})))')
             for num, pname, ptype, pg in zone:
                 ex = cx + col_w * 2 if side == "right" else cx
                 pins_xml.append(f'(pin {ptype} line (at {ex} {y} {180 if side == "right" else 0}) '
@@ -225,8 +223,9 @@ def build_gost_multi(name, ref, fields, style="gost"):
                 y -= row_h
         cx += col_w * 2
     mid_x = x0 + len(fields) * col_w
-    unit = (f'\t\t(symbol "{name}_1_1"\n'
-            + "\n".join("      " + g for g in gfx) + "\n"
+    unit = (f'\t\t(symbol "{name}_0_1"\n'
+            + "\n".join("      " + g for g in gfx) + "\n\t\t)\n"
+            + f'\t\t(symbol "{name}_1_1"\n'
             + "\n".join("      " + p for p in pins_xml) + "\n\t\t)\n")
     head = (f'\t(symbol "{name}"\n'
             f'\t\t(pin_names (offset 0.5))\n'
@@ -234,6 +233,100 @@ def build_gost_multi(name, ref, fields, style="gost"):
             f'\t\t(property "Reference" "{ref}" (at {mid_x} {y0 + 3} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
             f'\t\t(property "Value" "{name}" (at {mid_x} {y0 - h_max - 3} 0) '
+            f'(effects (font (size 1.27 1.27))))\n'
+            f'\t\t(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
+            f'\t\t(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
+            f'\t\t(property "Description" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
+            f'\t\t(property "ki_keywords" "{ref} {name}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n')
+    return head + unit + "\t)\n"
+
+
+def build_gost_stack(name, ref, bands, power=None, style="gost"):
+    """УГО микросхемы с группами одной функции (ГОСТ 2.743-91, пример DD):
+    группы стопкой (полосами), внутри полосы: колонка имён слева,
+    колонка функционального символа (T) по центру, выходы справа;
+    доп. поле питания слева (зоны). gfx: inv/dyn/hyst.
+
+    bands: [(title, [(num, pname, ptype, gfx), ...]), ...]
+    power: [(num, pname, ptype), ...] или None
+    """
+    st = STYLES.get(style, STYLES["gost"])
+    sw = st["width"]
+    gfx, pins = [], []
+    name_w, t_w = 12.0, 14.0
+    row_h = 6.0
+    x0 = -(name_w + t_w)          # левый край основного поля
+    xr = 0.0                      # правый край основного поля
+    y_top = 6.0 * len(bands) / 2 + 2.0
+    y_bot = -y_top
+    gfx.append(f'(rectangle (start {x0} {y_top}) (end {xr} {y_bot}) '
+               f'(stroke (width {sw})) (fill (type none)))')
+    # вертикальная черта колонки имён / колонка T
+    gfx.append(f'(polyline (pts (xy {x0 + name_w} {y_top}) (xy {x0 + name_w} {y_bot})) (stroke (width {sw})))')
+    y = y_top - 3.0
+    for bi, (title, pin_list) in enumerate(bands):
+        if bi:
+            gfx.append(f'(polyline (pts (xy {x0} {y + row_h / 2 + 1}) '
+                       f'(xy {xr} {y + row_h / 2 + 1})) (stroke (width {sw})))')
+        band_c = y - (len(pin_list) - 1) * row_h / 2
+        gfx.append(f'(text "{title}" (at {x0 + name_w + t_w / 2} {band_c} 0) '
+                   f'(effects (font (size 1.27 1.27))))')
+        for num, pname, ptype, pg in pin_list:
+            if pname in ("Q", "Q̄") or ptype == "output":
+                ex = xr
+                pins.append(f'(pin {ptype} line (at {ex} {y} 0) (length 2.54) '
+                            f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
+                            f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+                if "inv" in pg:
+                    gfx.append(f'(circle (center {ex - 1.0} {y}) (radius 0.508) '
+                               f'(stroke (width {sw})) (fill (type none)))')
+            else:
+                ex = x0
+                pins.append(f'(pin {ptype} line (at {ex} {y} 180) (length 2.54) '
+                            f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
+                            f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+                if "inv" in pg:
+                    gfx.append(f'(circle (center {ex + 1.0} {y}) (radius 0.508) '
+                               f'(stroke (width {sw})) (fill (type none)))')
+                if "dyn" in pg:
+                    gfx.append(f'(polyline (pts (xy {ex + 1.4} {y - 0.7}) '
+                               f'(xy {ex + 2.2} {y}) (xy {ex + 1.4} {y + 0.7})) '
+                               f'(stroke (width {sw})))')
+                if "hyst" in pg:
+                    gfx.append(f'(polyline (pts (xy {ex + 1.5} {y + 1.0}) '
+                               f'(xy {ex + 2.5} {y + 1.0}) (xy {ex + 2.5} {y - 1.0}) '
+                               f'(xy {ex + 3.5} {y - 1.0})) (stroke (width {sw})))')
+            y -= row_h
+    if power:
+        px0, px1 = x0 - 14.0, x0
+        py_top, py_bot = y_top, y_bot
+        gfx.append(f'(rectangle (start {px0} {py_top}) (end {px1} {py_bot}) '
+                   f'(stroke (width {sw})) (fill (type none)))')
+        gfx.append(f'(text "Питание" (at {(px0 + px1) / 2} {py_top - 2.5} 0) '
+                   f'(effects (font (size 1.27 1.27))))')
+        n = len(power)
+        py = py_top - 8.0
+        step = (py_top - py_bot - 10.0) / max(1, n - 1) if n > 1 else 0
+        for i, (num, pname, ptype) in enumerate(power):
+            ypi = py - i * step if n > 1 else (py_top + py_bot) / 2
+            pins.append(f'(pin {ptype} line (at {px0} {ypi} 180) (length 2.54) '
+                        f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
+                        f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+            if n > 1:
+                gfx.append(f'(polyline (pts (xy {px0} {(py_top + py_bot) / 2}) '
+                           f'(xy {px1} {(py_top + py_bot) / 2})) (stroke (width {sw})))'
+                           if i == 1 else '')
+    mid_x = (x0 + xr) / 2
+    unit = (f'\t\t(symbol "{name}_0_1"\n'
+            + "\n".join("      " + g for g in gfx if g) + "\n\t\t)\n"
+            + f'\t\t(symbol "{name}_1_1"\n'
+            + "\n".join("      " + p for p in pins) + "\n\t\t)\n")
+    head = (f'\t(symbol "{name}"\n'
+            f'\t\t(pin_names (offset 0.5))\n'
+            f'\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)\n'
+            f'\t\t(property "Reference" "{ref}" (at {mid_x} {y_top + 3} 0) '
+            f'(effects (font (size 1.27 1.27))))\n'
+            f'\t\t(property "Value" "{name}" (at {mid_x} {y_bot - 3} 0) '
             f'(effects (font (size 1.27 1.27))))\n'
             f'\t\t(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
             f'\t\t(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))\n'
