@@ -389,8 +389,8 @@ def build_gost_package(name, ref, left_zones, right_zones, style="gost",
                 ang = 180 if side == "right" else 0
                 ax = ex + 2.54 if side == "right" else ex - 2.54
                 pins.append(f'(pin {ptype} line (at {ax} {y} {ang}) (length 5.08) '
-                            f'(name "{pname}" (effects (font (size 1.27 1.27)))) '
-                            f'(number "{num}" (effects (font (size 1.27 1.27)))))')
+                            f'(name "{pname}" (effects (font (size 2.54 2.54)))) '
+                            f'(number "{num}" (effects (font (size 2.54 2.54)))))')
                 gx = ex - 0.7 * m if side == "right" else ex + 0.7 * m
                 if "inv" in pg:
                     gfx.append(f'(circle (center {gx} {y}) (radius 0.508) '
@@ -413,16 +413,8 @@ def build_gost_package(name, ref, left_zones, right_zones, style="gost",
     y = draw_side(right_zones, "right")
     # колонка функции: T по функциональным группам (центр зоны триггера 1
     # слева и зоны триггера 2 справа)
-    def zone_centre(zones, idx):
-        y = y_top - m / 2
-        for zi in range(idx):
-            y -= len(zones[zi]) * pitch
-        cnt = len(zones[idx])
-        return y - (cnt - 1) * pitch / 2
-    for centre in (zone_centre(left_zones, 0),
-                   zone_centre(right_zones, len(right_zones) - 1)):
-        gfx.append(f'(text "T" (at {(x_mid0 + x_mid1) / 2} {centre} 0) '
-                   f'(effects (font (size 1.27 1.27))))')
+    gfx.append(f'(text "T" (at {(x_mid0 + x_mid1) / 2} 0) '
+               f'(effects (font (size 2.54 2.54))))')
     unit = (f'\t\t(symbol "{name}_0_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n\t\t)\n"
             + f'\t\t(symbol "{name}_1_1"\n'
