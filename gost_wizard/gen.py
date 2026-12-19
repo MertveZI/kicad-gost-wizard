@@ -334,70 +334,95 @@ def build_gost_stack(name, ref, bands, power=None, style="gost"):
     return head + unit + "\t)\n"
 
 
-def build_gost_package(name, ref, left, right, style="gost",
+def build_gost_package(name, ref, left_zones, right_zones, style="gost",
                        m=2.5):
-    """УГО микросхемы «корпусом» (image F Package, но по ГОСТ 2.743-91/2.747-68):
-    один прямоугольник-корпус; выводы с двух сторон с шагом 2M; вокруг номера
-    каждого вывода — квадратик M×M у кромки корпуса (номер внутри квадрата);
-    имена функций внутри корпуса; кружки/шевроны на линиях выводов снаружи.
-    Размеры по модульной сетке: M=2.5 мм (шаг 2M, квадрат M, корпус 10M).
+    """УГО микросхемы в стиле библиотек GOST (image DD2): один прямоугольник-
+    корпус с вертикальными чертами колонок (имена | функция | имена);
+    номера выводов СНАРУЖИ на линиях выводов; имена функций внутри колонок;
+    боковые колонки делятся на зоны горизонтальными чертами; центральная
+    колонка функции — по зонам (T). gfx: inv/dyn/hyst у кромки внутри.
 
-    left/right: [(num, pname, ptype, gfx), ...] сверху вниз
+    left_zones/right_zones: [[(num, pname, ptype, gfx), ...], [зона2...]]
     """
     st = STYLES.get(style, STYLES["gost"])
     sw = st["width"]
     gfx, pins = [], []
-    n = max(len(left), len(right))
     pitch = 2 * m
+    col_w = 4 * m
+    n_left = sum(len(z) for z in left_zones)
+    n_right = sum(len(z) for z in right_zones)
+    n = max(n_left, n_right)
     y_top = (n - 1) * pitch / 2 + m
     y_bot = -y_top
-    x0, x1 = -6 * m, 6 * m          # корпус 12M: колонки зон 2M + имена 8M
-    s = m                            # сторона квадратика номера
+    x0, x1 = -1.5 * col_w, 1.5 * col_w      # три колонки по 4M
+    x_mid0, x_mid1 = x0 + col_w, x1 - col_w
     gfx.append(f'(rectangle (start {x0} {y_top}) (end {x1} {y_bot}) '
                f'(stroke (width {sw})) (fill (type none)))')
+    gfx.append(f'(polyline (pts (xy {x_mid0} {y_top}) (xy {x_mid0} {y_bot})) '
+               f'(stroke (width {sw})))')
+    gfx.append(f'(polyline (pts (xy {x_mid1} {y_top}) (xy {x_mid1} {y_bot})) '
+               f'(stroke (width {sw})))')
 
-    def pin(side, num, pname, ptype, pg, y):
-        ex = x1 if side == "right" else x0
-        ang = 0 if side == "right" else 180
-        pins.append(f'(pin {ptype} line (at {ex} {y} {ang}) (length 2.54) '
-                    f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
-                    f'(number "{num}" (effects (font (size 1.016 1.016)))))')
-        # ячейка-зона номера: смежные прямоугольники 2M×2M у кромки
-        # (колонка ячеек делит кромку на зоны — по зоне на вывод)
-        qx = ex - 2 * m if side == "right" else ex
-        gfx.append(f'(rectangle (start {qx} {y + m}) (end {qx + 2 * m} {y - m}) '
-                   f'(stroke (width {sw})) (fill (type none)))')
-        gfx.append(f'(text "{num}" (at {qx + m} {y - 0.4} 0) '
-                   f'(effects (font (size 1.016 1.016))))')
-        # имя функции внутри корпуса дальше от колонки ячеек
-        nx = ex - 2 * m - 1.0 if side == "right" else ex + 2 * m + 1.0
-        gfx.append(f'(text "{pname}" (at {nx} {y + 0.2} 0) '
-                   f'(effects (font (size 1.016 1.016))))')
-        # графика на линии вывода снаружи корпуса
-        if "inv" in pg:
-            gx = ex - 1.5 if side == "right" else ex + 1.5
-            gfx.append(f'(circle (center {gx} {y}) (radius 0.508) '
-                       f'(stroke (width {sw})) (fill (type none)))')
-        if "dyn" in pg:
-            a = ex - 1.9 if side == "right" else ex + 1.9
-            b = ex - 2.7 if side == "right" else ex + 2.7
-            gfx.append(f'(polyline (pts (xy {a} {y - 0.7}) (xy {b} {y}) '
-                       f'(xy {a} {y + 0.7})) (stroke (width {sw})))')
-        if "hyst" in pg:
-            a = ex - 2.0 if side == "right" else ex + 2.0
-            b = ex - 4.0 if side == "right" else ex + 4.0
-            gfx.append(f'(polyline (pts (xy {a} {y + 1.0}) (xy {(a + b) / 2} {y + 1.0}) '
-                       f'(xy {(a + b) / 2} {y - 1.0}) (xy {b} {y - 1.0})) '
+    def zone_lines(zones, side):
+        y = y_top - m / 2
+        counts = [len(z) for z in zones]
+        for zi, cnt in enumerate(counts[:-1]):
+            y -= cnt * pitch
+            ex = x1 if side == "right" else x0
+            mx = x_mid1 if side == "right" else x_mid0
+            gfx.append(f'(polyline (pts (xy {ex} {y}) (xy {mx} {y})) '
                        f'(stroke (width {sw})))')
+            y -= pitch / 2 - m / 2
+        # возврат к началу для пинов: пересчитаем явно ниже
 
-    y = y_top - m / 2
-    for item in left:
-        pin("left", *item, y)
-        y -= pitch
-    y = y_top - m / 2
-    for item in right:
-        pin("right", *item, y)
-        y -= pitch
+    def draw_side(zones, side):
+        y = y_top - m / 2
+        for zi, zone in enumerate(zones):
+            if zi:
+                gfx.append(f'(polyline (pts (xy {x0 if side == "left" else x_mid1} {y + pitch / 2}) '
+                           f'(xy {x_mid0 if side == "left" else x1} {y + pitch / 2}) ) '
+                           f'(stroke (width {sw})))')
+            for num, pname, ptype, pg in zone:
+                ex = x1 if side == "right" else x0
+                ang = 0 if side == "right" else 180
+                pins.append(f'(pin {ptype} line (at {ex} {y} {ang}) (length 2.54) '
+                            f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
+                            f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+                nx = ex - 1.2 * m if side == "right" else ex + 1.2 * m
+                gfx.append(f'(text "{pname}" (at {nx} {y + 0.2} 0) '
+                           f'(effects (font (size 1.016 1.016))))')
+                gx = ex - 0.7 * m if side == "right" else ex + 0.7 * m
+                if "inv" in pg:
+                    gfx.append(f'(circle (center {gx} {y}) (radius 0.508) '
+                               f'(stroke (width {sw})) (fill (type none)))')
+                if "dyn" in pg:
+                    a = ex - 1.1 * m if side == "right" else ex + 1.1 * m
+                    b = ex - 1.9 * m if side == "right" else ex + 1.9 * m
+                    gfx.append(f'(polyline (pts (xy {a} {y - 0.7}) (xy {b} {y}) '
+                               f'(xy {a} {y + 0.7})) (stroke (width {sw})))')
+                if "hyst" in pg:
+                    a = ex - 1.2 * m if side == "right" else ex + 1.2 * m
+                    b = ex - 3.2 * m if side == "right" else ex + 3.2 * m
+                    gfx.append(f'(polyline (pts (xy {a} {y + 1.0}) (xy {(a + b) / 2} {y + 1.0}) '
+                               f'(xy {(a + b) / 2} {y - 1.0}) (xy {b} {y - 1.0})) '
+                               f'(stroke (width {sw})))')
+                y -= pitch
+        return y
+
+    draw_side(left_zones, "left")
+    y = draw_side(right_zones, "right")
+    # колонка функции: T по функциональным группам (центр зоны триггера 1
+    # слева и зоны триггера 2 справа)
+    def zone_centre(zones, idx):
+        y = y_top - m / 2
+        for zi in range(idx):
+            y -= len(zones[zi]) * pitch
+        cnt = len(zones[idx])
+        return y - (cnt - 1) * pitch / 2
+    for centre in (zone_centre(left_zones, 0),
+                   zone_centre(right_zones, len(right_zones) - 1)):
+        gfx.append(f'(text "T" (at {(x_mid0 + x_mid1) / 2} {centre} 0) '
+                   f'(effects (font (size 1.27 1.27))))')
     unit = (f'\t\t(symbol "{name}_0_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n\t\t)\n"
             + f'\t\t(symbol "{name}_1_1"\n'
