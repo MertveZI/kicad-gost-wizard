@@ -351,7 +351,7 @@ def build_gost_package(name, ref, left, right, style="gost",
     pitch = 2 * m
     y_top = (n - 1) * pitch / 2 + m
     y_bot = -y_top
-    x0, x1 = -5 * m, 5 * m          # корпус 10M
+    x0, x1 = -6 * m, 6 * m          # корпус 12M: колонки зон 2M + имена 8M
     s = m                            # сторона квадратика номера
     gfx.append(f'(rectangle (start {x0} {y_top}) (end {x1} {y_bot}) '
                f'(stroke (width {sw})) (fill (type none)))')
@@ -362,14 +362,15 @@ def build_gost_package(name, ref, left, right, style="gost",
         pins.append(f'(pin {ptype} line (at {ex} {y} {ang}) (length 2.54) '
                     f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
                     f'(number "{num}" (effects (font (size 1.016 1.016)))))')
-        # квадратик номера у кромки корпуса (внутри), номер в центре
-        qx = ex - s if side == "right" else ex
-        gfx.append(f'(rectangle (start {qx} {y + s / 2}) (end {qx + s} {y - s / 2}) '
+        # ячейка-зона номера: смежные прямоугольники 2M×2M у кромки
+        # (колонка ячеек делит кромку на зоны — по зоне на вывод)
+        qx = ex - 2 * m if side == "right" else ex
+        gfx.append(f'(rectangle (start {qx} {y + m}) (end {qx + 2 * m} {y - m}) '
                    f'(stroke (width {sw})) (fill (type none)))')
-        gfx.append(f'(text "{num}" (at {qx + s / 2} {y - 0.4} 0) '
+        gfx.append(f'(text "{num}" (at {qx + m} {y - 0.4} 0) '
                    f'(effects (font (size 1.016 1.016))))')
-        # имя функции внутри корпуса дальше от кромки
-        nx = ex - s - 1.0 if side == "right" else ex + s + 1.0
+        # имя функции внутри корпуса дальше от колонки ячеек
+        nx = ex - 2 * m - 1.0 if side == "right" else ex + 2 * m + 1.0
         gfx.append(f'(text "{pname}" (at {nx} {y + 0.2} 0) '
                    f'(effects (font (size 1.016 1.016))))')
         # графика на линии вывода снаружи корпуса
