@@ -161,41 +161,52 @@ if __name__ == "__main__":
     main()
 
 def build_gost_multi(name, ref, fields, style="gost"):
-    """Многопольное УГО по ГОСТ 2.743-91 (БЗ 5-94): основное поле +
-    дополнительные зоны, разделённые линиями; выводы с подписями функций.
+    """Многопольное УГО по ГОСТ 2.743-91 (табл. 1, п. 4): основное поле +
+    два дополнительных, разделённых на зоны (горизонтальные черты, число зон
+    не ограничено). Графика выводов: inv — кружок (активный ноль/инверсия),
+    dyn — динамический indicator (/>), hyst — петля гистерезиса.
 
-    fields: список (заголовок_поля, [(num, name, type), ...])
+    fields: [(title, [[(num, pname, ptype, gfx), ...], [zone2...]], ...]
     """
     st = STYLES.get(style, STYLES["gost"])
     sw = st["width"]
     pins_xml = []
     gfx = []
-    x0, y0 = -20.0, 12.0
     col_w, row_h = 10.0, 5.0
-    cx = x0
-    for title, pins in fields:
-        n = len(pins)
-        h = n * row_h + 4.0
-        # рамка поля + заголовок
+    cx, y0 = -20.0, 12.0
+    y_bot = y0
+    for title, zones in fields:
+        n_pins = sum(len(z) for z in zones)
+        h = n_pins * row_h + 5.0 + (len(zones) - 1) * 2.5
         gfx.append(f'(rectangle (start {cx} {y0}) (end {cx + col_w * 2} {y0 - h}) '
                    f'(stroke (width {sw})) (fill (type none)))')
-        # ГОСТ 2.743-91 §2.1.2: обозначение функции — в первой строке поля (внутри)
         gfx.append(f'(text "{title}" (at {cx + col_w} {y0 - 2.5} 0) '
                    f'(effects (font (size 1.27 1.27))))')
         y = y0 - 7.0
-        for num, pname, ptype in pins:
-            pins_xml.append(f'(pin {ptype} line (at {cx + col_w * 2} {y} 180) '
-                            f'(length 2.54) '
-                            f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
-                            f'(number "{num}" (effects (font (size 1.016 1.016)))))')
-            if pname in ("R", "S"):
-                gfx.append(f'(circle (center {cx + col_w * 2 - 1.27} {y}) '
-                           f'(radius 0.508) (stroke (width {sw})) '
-                           f'(fill (type none)))')
-            y -= row_h
+        for zi, zone in enumerate(zones):
+            if zi:
+                gfx.append(f'(line (start {cx} {y + 2.5}) (end {cx + col_w * 2} {y + 2.5}) '
+                           f'(stroke (width {sw})))')
+            for num, pname, ptype, pg in zone:
+                pins_xml.append(f'(pin {ptype} line (at {cx + col_w * 2} {y} 180) '
+                                f'(length 2.54) '
+                                f'(name "{pname}" (effects (font (size 1.016 1.016)))) '
+                                f'(number "{num}" (effects (font (size 1.016 1.016)))))')
+                ex = cx + col_w * 2
+                if "inv" in pg:
+                    gfx.append(f'(circle (center {ex - 1.27} {y}) (radius 0.508) '
+                               f'(stroke (width {sw})) (fill (type none)))')
+                if "dyn" in pg:
+                    gfx.append(f'(polyline (pts (xy {ex - 2.0} {y - 0.8}) (xy {ex - 1.0} {y}) '
+                               f'(xy {ex - 2.0} {y + 0.8})) (stroke (width {sw})))')
+                if "hyst" in pg:
+                    gfx.append(f'(polyline (pts (xy {ex - 2.5} {y + 1.0}) (xy {ex - 1.5} {y + 1.0}) '
+                               f'(xy {ex - 1.5} {y - 1.0}) (xy {ex - 0.5} {y - 1.0})) '
+                               f'(stroke (width {sw})))')
+                y -= row_h
+        y_bot = min(y_bot, y0 - h)
         cx += col_w * 2 + 4.0
-    y_bot = min(y0 - (len(p) * row_h + 4.0) for _, p in fields)
-    mid_x = x0 + (len(fields) * (col_w * 2) + (len(fields) - 1) * 4.0) / 2
+    mid_x = -20.0 + (cx + 20.0 - 4.0) / 2
     unit = (f'\t\t(symbol "{name}_1_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n"
             + "\n".join("      " + p for p in pins_xml) + "\n\t\t)\n")
