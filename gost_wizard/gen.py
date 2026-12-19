@@ -386,14 +386,8 @@ def build_gost_package(name, ref, left_zones, right_zones, style="gost",
                 ex = x1 if side == "right" else x0
                 ang = 0 if side == "right" else 180
                 pins.append(f'(pin {ptype} line (at {ex} {y} {ang}) (length 2.54) '
-                            f'(name "{pname}" (effects (font (size 1.27 1.27)) (hide yes))) '
-                            f'(number "{num}" (effects (font (size 1.27 1.27)) (hide yes))))')
-                nx = ex - 2.0 if side == "right" else ex + 2.0
-                gfx.append(f'(text "{pname}" (at {nx} {y + 0.9} 0) '
-                           f'(effects (font (size 2.54 2.54))))')
-                ox = ex + 4.0 if side == "right" else ex - 4.0
-                gfx.append(f'(text "{num}" (at {ox} {y + 0.8} 0) '
-                           f'(effects (font (size 2.0 2.0))))')
+                            f'(name "{pname}" (effects (font (size 1.27 1.27)))) '
+                            f'(number "{num}" (effects (font (size 1.27 1.27)))))')
                 gx = ex - 0.7 * m if side == "right" else ex + 0.7 * m
                 if "inv" in pg:
                     gfx.append(f'(circle (center {gx} {y}) (radius 0.508) '
