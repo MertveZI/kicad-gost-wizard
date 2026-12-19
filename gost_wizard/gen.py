@@ -413,7 +413,7 @@ def build_gost_package(name, ref, left_zones, right_zones, style="gost",
     y = draw_side(right_zones, "right")
     # колонка функции: T по функциональным группам (центр зоны триггера 1
     # слева и зоны триггера 2 справа)
-    gfx.append(f'(text "T" (at {(x_mid0 + x_mid1) / 2} 0) '
+    gfx.append(f'(text "T" (at {(x_mid0 + x_mid1) / 2} 0 0) '
                f'(effects (font (size 2.54 2.54))))')
     unit = (f'\t\t(symbol "{name}_0_1"\n'
             + "\n".join("      " + g for g in gfx) + "\n\t\t)\n"
